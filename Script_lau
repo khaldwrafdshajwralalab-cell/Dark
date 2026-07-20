@@ -1,0 +1,339 @@
+--[[
+    DARK AUTO FARM - CLEAN & SHARP UI
+--]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+
+local player = Players.LocalPlayer
+local farmEnabled = false
+local antiAfkEnabled = false
+local antiAfkConnection = nil
+local menuVisible = true
+
+-- النقاط (Waypoints)
+local waypoints = {
+    Vector3.new(-1457, -161, -913),
+    Vector3.new(-1465, -160, -938),
+    Vector3.new(-1483, -135, -764),
+    Vector3.new(-1476, -87, -591),
+    Vector3.new(-1465, -62, -414),
+    Vector3.new(-1464, -57, -255),
+    Vector3.new(-1461, -90, -122),
+    Vector3.new(-1482, -56, -16)
+}
+
+-- تحريك الواجهة
+local function makeDraggable(frame)
+    local dragging, dragInput, dragStart, startPos
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- حذف الواجهة القديمة
+if CoreGui:FindFirstChild("DarkAutoFarmGui") then
+    CoreGui.DarkAutoFarmGui:Destroy()
+end
+
+-- إنشاء الواجهة الأساسية
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DarkAutoFarmGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+----------------------------------------------------------------
+-- 1. نافذة التنبيه الأولي (NOTICE FRAME)
+----------------------------------------------------------------
+local NoticeFrame = Instance.new("Frame")
+NoticeFrame.Name = "NoticeFrame"
+NoticeFrame.Parent = ScreenGui
+NoticeFrame.Size = UDim2.new(0, 320, 0, 210)
+NoticeFrame.Position = UDim2.new(0.5, -160, 0.4, -105)
+NoticeFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+NoticeFrame.Active = true
+makeDraggable(NoticeFrame)
+
+local NoticeCorner = Instance.new("UICorner")
+NoticeCorner.CornerRadius = UDim.new(0, 10)
+NoticeCorner.Parent = NoticeFrame
+
+local NoticeStroke = Instance.new("UIStroke")
+NoticeStroke.Color = Color3.fromRGB(0, 170, 255)
+NoticeStroke.Thickness = 1.5
+NoticeStroke.Parent = NoticeFrame
+
+local NoticeTitle = Instance.new("TextLabel")
+NoticeTitle.Parent = NoticeFrame
+NoticeTitle.Size = UDim2.new(1, 0, 0, 35)
+NoticeTitle.BackgroundTransparency = 1
+NoticeTitle.Text = "⚠️ OFFICIAL NOTICE ⚠️"
+NoticeTitle.TextColor3 = Color3.fromRGB(255, 60, 60)
+NoticeTitle.TextSize = 15
+NoticeTitle.Font = Enum.Font.GothamBold
+NoticeTitle.TextScaled = false
+
+local NoticeText = Instance.new("TextLabel")
+NoticeText.Parent = NoticeFrame
+NoticeText.Size = UDim2.new(1, -24, 0, 100)
+NoticeText.Position = UDim2.new(0, 12, 0, 40)
+NoticeText.BackgroundTransparency = 1
+NoticeText.Text = "This script is officially published ONLY on ScriptRB and GitHub.\n\nIf you downloaded it anywhere else, it is STOLEN!"
+NoticeText.TextColor3 = Color3.fromRGB(220, 220, 220)
+NoticeText.TextSize = 13
+NoticeText.Font = Enum.Font.Gotham
+NoticeText.TextWrapped = true
+NoticeText.TextScaled = false
+
+local StartButton = Instance.new("TextButton")
+StartButton.Name = "StartButton"
+StartButton.Parent = NoticeFrame
+StartButton.Size = UDim2.new(0, 140, 0, 38)
+StartButton.Position = UDim2.new(0.5, -70, 1, -50)
+StartButton.BackgroundColor3 = Color3.fromRGB(0, 140, 255)
+StartButton.Text = "START"
+StartButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+StartButton.TextSize = 14
+StartButton.Font = Enum.Font.GothamBold
+StartButton.TextScaled = false
+
+local StartCorner = Instance.new("UICorner")
+StartCorner.CornerRadius = UDim.new(0, 8)
+StartCorner.Parent = StartButton
+
+----------------------------------------------------------------
+-- 2. زر الاختصار (WATERMARK BUTTON)
+----------------------------------------------------------------
+local WatermarkButton = Instance.new("TextButton")
+WatermarkButton.Name = "WatermarkButton"
+WatermarkButton.Parent = ScreenGui
+WatermarkButton.Size = UDim2.new(0, 120, 0, 36)
+WatermarkButton.Position = UDim2.new(0.05, 0, 0.25, 0)
+WatermarkButton.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+WatermarkButton.Text = "DARK HUB"
+WatermarkButton.TextColor3 = Color3.fromRGB(0, 170, 255)
+WatermarkButton.TextSize = 13
+WatermarkButton.Font = Enum.Font.GothamBold
+WatermarkButton.Visible = false
+WatermarkButton.TextScaled = false
+makeDraggable(WatermarkButton)
+
+local WMCorner = Instance.new("UICorner")
+WMCorner.CornerRadius = UDim.new(0, 8)
+WMCorner.Parent = WatermarkButton
+
+local WMStroke = Instance.new("UIStroke")
+WMStroke.Color = Color3.fromRGB(0, 170, 255)
+WMStroke.Thickness = 1.5
+WMStroke.Parent = WatermarkButton
+
+----------------------------------------------------------------
+-- 3. القائمة الرئيسية (DARK AUTO FARM)
+----------------------------------------------------------------
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 240, 0, 170)
+MainFrame.Position = UDim2.new(0.05, 0, 0.32, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+MainFrame.Active = true
+MainFrame.Visible = false
+makeDraggable(MainFrame)
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(0, 170, 255)
+MainStroke.Thickness = 1.5
+MainStroke.Parent = MainFrame
+
+-- العنوان
+local HeaderFrame = Instance.new("Frame")
+HeaderFrame.Name = "HeaderFrame"
+HeaderFrame.Parent = MainFrame
+HeaderFrame.Size = UDim2.new(1, 0, 0, 40)
+HeaderFrame.BackgroundTransparency = 1
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Parent = HeaderFrame
+TitleLabel.Size = UDim2.new(1, -40, 1, 0)
+TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "DARK AUTO FARM"
+TitleLabel.TextColor3 = Color3.fromRGB(0, 170, 255)
+TitleLabel.TextSize = 14
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.TextScaled = false
+
+-- زر الإغلاق
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Parent = HeaderFrame
+CloseButton.Size = UDim2.new(0, 26, 0, 26)
+CloseButton.Position = UDim2.new(1, -32, 0.5, -13)
+CloseButton.BackgroundColor3 = Color3.fromRGB(230, 50, 50)
+CloseButton.Text = "×"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.TextSize = 18
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextScaled = false
+
+local CBCorner = Instance.new("UICorner")
+CBCorner.CornerRadius = UDim.new(0, 6)
+CBCorner.Parent = CloseButton
+
+CloseButton.MouseButton1Click:Connect(function()
+    farmEnabled = false
+    antiAfkEnabled = false
+    if antiAfkConnection then antiAfkConnection:Disconnect() end
+    ScreenGui:Destroy()
+end)
+
+-- أزرار التشغيل
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = MainFrame
+ToggleButton.Size = UDim2.new(0, 212, 0, 42)
+ToggleButton.Position = UDim2.new(0.5, -106, 0, 52)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+ToggleButton.Text = "Auto Farm: OFF"
+ToggleButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+ToggleButton.TextSize = 13
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.TextScaled = false
+
+local ButtonCorner = Instance.new("UICorner")
+ButtonCorner.CornerRadius = UDim.new(0, 8)
+ButtonCorner.Parent = ToggleButton
+
+local ButtonStroke = Instance.new("UIStroke")
+ButtonStroke.Color = Color3.fromRGB(40, 40, 60)
+ButtonStroke.Thickness = 1
+ButtonStroke.Parent = ToggleButton
+
+local AntiAfkButton = Instance.new("TextButton")
+AntiAfkButton.Name = "AntiAfkButton"
+AntiAfkButton.Parent = MainFrame
+AntiAfkButton.Size = UDim2.new(0, 212, 0, 42)
+AntiAfkButton.Position = UDim2.new(0.5, -106, 0, 104)
+AntiAfkButton.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+AntiAfkButton.Text = "Anti AFK: OFF"
+AntiAfkButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+AntiAfkButton.TextSize = 13
+AntiAfkButton.Font = Enum.Font.GothamBold
+AntiAfkButton.TextScaled = false
+
+local AntiAfkCorner = Instance.new("UICorner")
+AntiAfkCorner.CornerRadius = UDim.new(0, 8)
+AntiAfkCorner.Parent = AntiAfkButton
+
+local AntiAfkStroke = Instance.new("UIStroke")
+AntiAfkStroke.Color = Color3.fromRGB(40, 40, 60)
+AntiAfkStroke.Thickness = 1
+AntiAfkStroke.Parent = AntiAfkButton
+
+----------------------------------------------------------------
+-- الأحداث والتشغيل
+----------------------------------------------------------------
+StartButton.MouseButton1Click:Connect(function()
+    NoticeFrame:Destroy()
+    WatermarkButton.Visible = true
+    MainFrame.Visible = true
+end)
+
+WatermarkButton.MouseButton1Click:Connect(function()
+    menuVisible = not menuVisible
+    MainFrame.Visible = menuVisible
+end)
+
+local function startTweenFarm()
+    while farmEnabled do
+        local character = player.Character
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+        if rootPart then
+            for i, targetPos in ipairs(waypoints) do
+                if not farmEnabled then break end
+                local distance = (rootPart.Position - targetPos).Magnitude
+                local speed = 220
+                local duration = distance / speed
+                local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+                local tween = TweenService:Create(rootPart, tweenInfo, {CFrame = CFrame.new(targetPos)})
+                tween:Play()
+                tween.Completed:Wait()
+            end
+            if farmEnabled then
+                task.wait(0.8)
+                repeat task.wait(0.1) until not farmEnabled or (rootPart.Position.Z < -800)
+            end
+        else
+            task.wait(0.5)
+        end
+        task.wait(0.1)
+    end
+end
+
+ToggleButton.MouseButton1Click:Connect(function()
+    farmEnabled = not farmEnabled
+    if farmEnabled then
+        ToggleButton.Text = "Auto Farm: ON"
+        ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 180, 100)
+        ButtonStroke.Color = Color3.fromRGB(0, 230, 120)
+        task.spawn(startTweenFarm)
+    else
+        ToggleButton.Text = "Auto Farm: OFF"
+        ToggleButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+        ButtonStroke.Color = Color3.fromRGB(40, 40, 60)
+    end
+end)
+
+AntiAfkButton.MouseButton1Click:Connect(function()
+    antiAfkEnabled = not antiAfkEnabled
+    if antiAfkEnabled then
+        AntiAfkButton.Text = "Anti AFK: ON"
+        AntiAfkButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+        AntiAfkButton.BackgroundColor3 = Color3.fromRGB(0, 140, 255)
+        AntiAfkStroke.Color = Color3.fromRGB(0, 190, 255)
+        antiAfkConnection = player.Idled:Connect(function()
+            VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+            task.wait(0.5)
+            VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+        end)
+    else
+        AntiAfkButton.Text = "Anti AFK: OFF"
+        AntiAfkButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+        AntiAfkButton.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+        AntiAfkStroke.Color = Color3.fromRGB(40, 40, 60)
+        if antiAfkConnection then
+            antiAfkConnection:Disconnect()
+            antiAfkConnection = nil
+        end
+    end
+end)
+
